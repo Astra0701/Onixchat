@@ -1,6 +1,6 @@
 <div align="center">
 
-# FreeLLMAPI
+# Onixchat by astra
 
 **10.1 billion tokens per month.  87 free LLM providers. 1,313 free model endpoints. One OpenAI-compatible endpoint.**
 
