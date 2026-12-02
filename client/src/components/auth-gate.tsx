@@ -52,6 +52,7 @@ export interface AuthStatus {
   needsSetup: boolean
   authenticated: boolean
   email: string | null
+  role?: 'admin' | 'user' | null
   desktop?: boolean
   authSource?: 'password' | 'oidc' | 'desktop'
   hasLocalPassword?: boolean
@@ -120,6 +121,7 @@ function AuthForm({
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [showForgot, setShowForgot] = useState(false)
+  const [accountNotFound, setAccountNotFound] = useState(false)
 
   const isSetup = mode === 'setup'
   const showSso = Boolean(oidc?.enabled && (!isSetup || oidc.canAutoProvision))
@@ -161,6 +163,7 @@ function AuthForm({
     }
     setBusy(true)
     setError('')
+    setAccountNotFound(false)
     try {
       const payload: Record<string, string> = { email, password }
       // Only the setup flow carries a code, and only once the server has asked
@@ -178,6 +181,29 @@ function AuthForm({
       if (isSetup && (err as ApiError).code === 'setup_code_required') {
         setCodeRequired(true)
       }
+      if ((err as ApiError).code === 'account_not_found') setAccountNotFound(true)
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function createAccount() {
+    if (!email.trim() || !isEmail(email) || password.length < PASSWORD_MIN) {
+      setAttempted(true)
+      setError('Enter a valid email and a password with at least 8 characters.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const res = await apiFetch<{ token: string }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      })
+      setToken(res.token)
+      onAuthed()
+    } catch (err) {
       setError((err as Error).message)
     } finally {
       setBusy(false)
@@ -279,8 +305,14 @@ function AuthForm({
                   announcement and the same visual weight as the inline field errors. */}
               {error && (
                 <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                  {error}
+                  {accountNotFound ? 'Account not found. Would you like to create an account?' : error}
                 </p>
+              )}
+              {accountNotFound && (
+                <div className="flex gap-2">
+                  <Button type="button" className="flex-1" disabled={busy} onClick={createAccount}>Create Account</Button>
+                  <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => { setAccountNotFound(false); setError('') }}>Cancel</Button>
+                </div>
               )}
               <Button type="submit" className="w-full h-10" disabled={busy}>
                 {busy && <Loader2 className="animate-spin" aria-hidden />}
@@ -665,7 +697,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
     return <Centered><p className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden />{t('auth.loading')}</p></Centered>
   }
-  if (data.needsSetup) return <AuthForm mode="setup" onAuthed={onAuthed} oidc={data.oidc} initialOidcError={oidcError} />
   if (!data.authenticated) return <AuthForm mode="login" onAuthed={onAuthed} oidc={data.oidc} initialOidcError={oidcError} />
 
   return <>{children}</>
