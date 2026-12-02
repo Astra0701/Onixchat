@@ -319,10 +319,10 @@ export function createApp(config?: Config) {
   // /v1 key must not open them.
   app.use('/api/logs', requireAuth, requireAdmin, logsRouter);
   app.use('/api/models', requireAuth, (req, res, next) => req.method === 'GET' || req.method === 'HEAD' ? next() : requireAdmin(req, res, next), modelsRouter);
-  app.use('/api/profiles', requireAuth, requireAdmin, profilesRouter);
-  app.use('/api/fallback', requireAuth, requireAdmin, fallbackRouter);
+  app.use('/api/profiles', requireAuth, (req, res, next) => req.method === 'GET' ? next() : requireAdmin(req, res, next), profilesRouter);
+  app.use('/api/fallback', requireAuth, (req, res, next) => req.method === 'GET' && req.path === '/' ? next() : requireAdmin(req, res, next), fallbackRouter);
   app.use('/api/embeddings', requireAuth, requireAdmin, embeddingsRouter);
-  app.use('/api/media', requireAuth, requireAdmin, mediaRouter);
+  app.use('/api/media', requireAuth, (req, res, next) => req.method === 'GET' && req.path === '/' ? next() : requireAdmin(req, res, next), mediaRouter);
   app.use('/api/search', requireAuth, requireAdmin, searchRouter);
   app.use('/api/decisions', requireAuth, requireAdmin, decisionsRouter);
   app.use('/api/analytics', requireAuth, requireAdmin, analyticsRouter);
