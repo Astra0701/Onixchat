@@ -240,7 +240,7 @@ conversationsRouter.put('/:id', (req: Request, res: Response) => {
     res.status(400).json({ error: { message: 'Invalid conversation update' } });
     return;
   }
-  const row = getConversation(id);
+  const row = getConversation(id, currentUserId(req));
   if (!row) return notFound(res);
 
   const { title, messages, model, systemPrompt } = parsed.data;
