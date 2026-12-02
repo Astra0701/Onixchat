@@ -317,15 +317,6 @@ function AuthForm({
                 {busy ? 'Signing in…' : 'Sign in'}
               </Button>
             </form>
-            {!isSetup && (
-              <button
-                type="button"
-                onClick={() => setShowForgot(true)}
-                className="mt-3 w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Forgot password?
-              </button>
-            )}
           </>
         )}
       </div>
