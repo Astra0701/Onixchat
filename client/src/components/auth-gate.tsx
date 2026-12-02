@@ -221,11 +221,9 @@ function AuthForm({
         <span className="font-semibold tracking-tight text-sm">FreeLLMAPI</span>
       </div>
       <div className="rounded-3xl border bg-card p-6">
-        <h1 className="text-lg font-semibold tracking-tight">{isSetup ? t('auth.createYourAccount') : t('auth.signIn')}</h1>
+        <h1 className="text-lg font-semibold tracking-tight">Sign in</h1>
         <p className="text-sm text-muted-foreground mt-1.5 mb-6">
-          {isSetup
-            ? t('auth.setupDescription')
-            : t('auth.loginDescription')}
+          Sign in to your account or create one if it does not exist.
         </p>
         {showSso && (
           <div className={hidePasswordForm ? 'space-y-4' : 'mb-5 space-y-4'}>
@@ -242,13 +240,13 @@ function AuthForm({
               onClick={() => window.location.assign(`${API_BASE}/api/auth/oidc/login`)}
             >
               <ShieldCheck className="size-4" aria-hidden />
-              {t('auth.signInWithSso', { provider: oidc!.providerName })}
+              Sign in with {oidc!.providerName}
             </Button>
             {!hidePasswordForm && (
               <div className="relative flex items-center py-1">
                 <div className="flex-1 border-t" />
                 <span className="px-3 text-[11px] text-muted-foreground">
-                  {t('auth.orContinueWithPassword')}
+                  or continue with password
                 </span>
                 <div className="flex-1 border-t" />
               </div>
@@ -259,7 +257,7 @@ function AuthForm({
           <>
             <form onSubmit={submit} className="space-y-4" noValidate>
               <div className="space-y-1.5">
-                <Label className="text-xs" htmlFor="auth-email">{t('auth.email')}</Label>
+                <Label className="text-xs" htmlFor="auth-email">Email</Label>
                 <Input
                   id="auth-email"
                   type="email"
@@ -267,20 +265,20 @@ function AuthForm({
                   autoFocus={!showSso}
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder={t('auth.emailPlaceholder')}
+                  placeholder="Email"
                   aria-invalid={showEmailError}
                   aria-describedby={showEmailError ? 'auth-email-error' : undefined}
                 />
                 {attempted && <FieldError id="auth-email-error" error={emailError} />}
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs" htmlFor="auth-password">{t('auth.password')}</Label>
+                <Label className="text-xs" htmlFor="auth-password">Password</Label>
                 <PasswordInput
                   id="auth-password"
                   autoComplete={isSetup ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder={isSetup ? t('auth.passwordPlaceholderSetup') : t('auth.passwordPlaceholderLogin')}
+                  placeholder="Password"
                   aria-invalid={showPasswordError}
                   aria-describedby={showPasswordError ? 'auth-password-error' : undefined}
                 />
@@ -316,7 +314,7 @@ function AuthForm({
               )}
               <Button type="submit" className="w-full h-10" disabled={busy}>
                 {busy && <Loader2 className="animate-spin" aria-hidden />}
-                {busy ? (isSetup ? t('auth.creating') : t('auth.signingIn')) : isSetup ? t('auth.createAccount') : t('auth.signIn')}
+                {busy ? 'Signing in…' : 'Sign in'}
               </Button>
             </form>
             {!isSetup && (
@@ -325,7 +323,7 @@ function AuthForm({
                 onClick={() => setShowForgot(true)}
                 className="mt-3 w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
-                {t('auth.forgotPassword')}
+                Forgot password?
               </button>
             )}
           </>
