@@ -266,6 +266,9 @@ function Navbar() {
     staleTime: 30_000,
   })
   const showLocalCredentials = authStatus?.hasLocalPassword !== false
+  const visibleNavItems = authStatus?.role === 'user'
+    ? navItems.filter(item => item.to === '/models' || item.to === '/playground')
+    : navItems
   const { data: premium, licensed, isLoading: premiumLoading, isError: premiumError } = usePremium()
   const showUpgrade = Boolean(premium) && !licensed && !premiumLoading && !premiumError
 
@@ -289,7 +292,7 @@ function Navbar() {
             className="ms-10 hidden items-center gap-6 md:flex"
             style={isDesktopApp ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
           >
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const menu = navMenus[item.to]
               return menu ? (
                 // Split control: the label navigates, the chevron reveals the
@@ -518,12 +521,12 @@ function App() {
                       <Route path="/models/search" element={<SearchPage />} />
                       <Route path="/models/decision" element={<DecisionPage />} />
                       <Route path="/playground" element={<PlaygroundPage />} />
-                      <Route path="/keys" element={<KeysPage />} />
-                      <Route path="/agents" element={<AgentsPage />} />
+                      <Route path="/keys" element={<Navigate to="/models/chat" replace />} />
+                      <Route path="/agents" element={<Navigate to="/models/chat" replace />} />
                       <Route path="/fallback" element={<Navigate to="/models/chat" replace />} />
-                      <Route path="/analytics" element={<AnalyticsPage />} />
-                      <Route path="/logs" element={<LogsPage />} />
-                      <Route path="/premium" element={<PremiumPage />} />
+                      <Route path="/analytics" element={<Navigate to="/models/chat" replace />} />
+                      <Route path="/logs" element={<Navigate to="/models/chat" replace />} />
+                      <Route path="/premium" element={<Navigate to="/models/chat" replace />} />
                       <Route path="/test" element={<Navigate to="/playground" replace />} />
                       <Route path="/health" element={<Navigate to="/keys" replace />} />
                       <Route path="*" element={<NotFoundPage />} />
