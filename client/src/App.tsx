@@ -177,6 +177,7 @@ if (isDesktopApp) {
 
 function AccountMenuItems({
   showUpgrade,
+  showAdminActions,
   showLocalCredentials,
   upgradeLabel,
   settingsLabel,
@@ -191,6 +192,7 @@ function AccountMenuItems({
   onChangePassword,
 }: {
   showUpgrade: boolean
+  showAdminActions: boolean
   showLocalCredentials: boolean
   upgradeLabel: string
   settingsLabel: string
@@ -206,20 +208,20 @@ function AccountMenuItems({
 }) {
   return (
     <>
-      {showUpgrade && (
+      {showAdminActions && showUpgrade && (
         <DropdownMenuItem onClick={onUpgrade}>
           <Sparkles />
           {upgradeLabel}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem onClick={onOpenSettings}>
+      {showAdminActions && <DropdownMenuItem onClick={onOpenSettings}>
         <Settings />
         {settingsLabel}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={onOpenUpdates}>
+      </DropdownMenuItem>}
+      {showAdminActions && <DropdownMenuItem onClick={onOpenUpdates}>
         <RefreshCw />
         {updatesLabel}
-      </DropdownMenuItem>
+      </DropdownMenuItem>}
       {/* Desktop signs in with a hidden local account, so it has no credentials
           to change and no session to end. */}
       {!isDesktopApp && (
@@ -345,7 +347,8 @@ function Navbar() {
               <DropdownMenuContent align="end" className="w-48">
                 <AccountMenuItems
                   showUpgrade={showUpgrade}
-                  showLocalCredentials={showLocalCredentials}
+                  showAdminActions={authStatus?.role !== 'user'}
+                  showLocalCredentials={authStatus?.role !== 'user' && showLocalCredentials}
                   upgradeLabel={t('nav.upgrade')}
                   settingsLabel={t('nav.settings')}
                   updatesLabel={t('settings.checkForUpdates')}
@@ -402,7 +405,8 @@ function Navbar() {
                 <DropdownMenuSeparator />
                 <AccountMenuItems
                   showUpgrade={showUpgrade}
-                  showLocalCredentials={showLocalCredentials}
+                  showAdminActions={authStatus?.role !== 'user'}
+                  showLocalCredentials={authStatus?.role !== 'user' && showLocalCredentials}
                   upgradeLabel={t('nav.upgrade')}
                   settingsLabel={t('nav.settings')}
                   updatesLabel={t('settings.checkForUpdates')}
