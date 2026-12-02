@@ -491,6 +491,16 @@ function AppShell({ children }: { children: ReactNode }) {
   )
 }
 
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { data } = useQuery<AuthStatus>({
+    queryKey: ['auth-status'],
+    queryFn: () => apiFetch('/api/auth/status'),
+    staleTime: 30_000,
+  })
+  if (data?.role === 'user') return <Navigate to="/models/chat" replace />
+  return <>{children}</>
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -525,12 +535,12 @@ function App() {
                       <Route path="/models/search" element={<SearchPage />} />
                       <Route path="/models/decision" element={<DecisionPage />} />
                       <Route path="/playground" element={<PlaygroundPage />} />
-                      <Route path="/keys" element={<Navigate to="/models/chat" replace />} />
-                      <Route path="/agents" element={<Navigate to="/models/chat" replace />} />
+                      <Route path="/keys" element={<AdminOnly><KeysPage /></AdminOnly>} />
+                      <Route path="/agents" element={<AdminOnly><AgentsPage /></AdminOnly>} />
                       <Route path="/fallback" element={<Navigate to="/models/chat" replace />} />
-                      <Route path="/analytics" element={<Navigate to="/models/chat" replace />} />
-                      <Route path="/logs" element={<Navigate to="/models/chat" replace />} />
-                      <Route path="/premium" element={<Navigate to="/models/chat" replace />} />
+                      <Route path="/analytics" element={<AdminOnly><AnalyticsPage /></AdminOnly>} />
+                      <Route path="/logs" element={<AdminOnly><LogsPage /></AdminOnly>} />
+                      <Route path="/premium" element={<AdminOnly><PremiumPage /></AdminOnly>} />
                       <Route path="/test" element={<Navigate to="/playground" replace />} />
                       <Route path="/health" element={<Navigate to="/keys" replace />} />
                       <Route path="*" element={<NotFoundPage />} />
