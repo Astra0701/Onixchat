@@ -16,3 +16,14 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   (req as Request & { user?: typeof session }).user = session;
   next();
 }
+
+
+/** Restrict server-management endpoints to administrator sessions. */
+export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  const user = (req as Request & { user?: { role?: string } }).user;
+  if (!user || user.role !== 'admin') {
+    res.status(403).json({ error: { message: 'Administrator access required', type: 'authorization_error' } });
+    return;
+  }
+  next();
+}
