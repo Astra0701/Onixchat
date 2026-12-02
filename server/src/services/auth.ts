@@ -14,6 +14,7 @@ export type AuthSource = 'password' | 'oidc' | 'desktop';
 export interface SessionUser {
   userId: number;
   email: string;
+  role: 'admin' | 'user';
   authSource: AuthSource;
   hasLocalPassword: boolean;
   reauthenticatedAtMs: number | null;
@@ -61,11 +62,13 @@ export function createUser(email: string, password: string): SessionUser {
     err.code = 'email_taken';
     throw err;
   }
-  const result = db.prepare('INSERT INTO users (email, password_hash, has_local_password) VALUES (?, ?, 1)')
-    .run(normalized, hashPassword(password));
+  const role = (db.prepare('SELECT COUNT(*) AS c FROM users').get() as { c: number }).c === 0 ? 'admin' : 'user';
+  const result = db.prepare('INSERT INTO users (email, password_hash, has_local_password, role) VALUES (?, ?, 1, ?)')
+    .run(normalized, hashPassword(password), role);
   return {
     userId: Number(result.lastInsertRowid),
     email: normalized,
+    role,
     authSource: 'password',
     hasLocalPassword: true,
     reauthenticatedAtMs: null,
@@ -85,27 +88,36 @@ export function createPasswordlessUser(email: string): SessionUser {
     throw err;
   }
   const randomSecret = crypto.randomBytes(32).toString('hex');
-  const result = db.prepare('INSERT INTO users (email, password_hash, has_local_password) VALUES (?, ?, 0)')
-    .run(normalized, hashPassword(randomSecret));
+  const role = (db.prepare('SELECT COUNT(*) AS c FROM users').get() as { c: number }).c === 0 ? 'admin' : 'user';
+  const result = db.prepare('INSERT INTO users (email, password_hash, has_local_password, role) VALUES (?, ?, 0, ?)')
+    .run(normalized, hashPassword(randomSecret), role);
   return {
     userId: Number(result.lastInsertRowid),
     email: normalized,
+    role,
     authSource: 'oidc',
     hasLocalPassword: false,
     reauthenticatedAtMs: null,
   };
 }
 
+
+/** Check whether a normalized email already belongs to an account. */
+export function userExists(email: string): boolean {
+  return !!getDb().prepare('SELECT 1 FROM users WHERE email = ?').get(normalizeEmail(email));
+}
+
 /** Verify credentials. Returns the user on success, null on failure. */
 export function verifyCredentials(email: string, password: string): SessionUser | null {
   const db = getDb();
-  const row = db.prepare('SELECT id, email, password_hash, has_local_password FROM users WHERE email = ?')
-    .get(normalizeEmail(email)) as { id: number; email: string; password_hash: string; has_local_password: number } | undefined;
+  const row = db.prepare('SELECT id, email, password_hash, has_local_password, role FROM users WHERE email = ?')
+    .get(normalizeEmail(email)) as { id: number; email: string; password_hash: string; has_local_password: number; role: 'admin' | 'user' } | undefined;
   if (!row || row.has_local_password === 0) return null;
   if (!verifyPassword(password, row.password_hash)) return null;
   return {
     userId: row.id,
     email: row.email,
+    role: row.role === 'admin' ? 'admin' : 'user',
     authSource: 'password',
     hasLocalPassword: true,
     reauthenticatedAtMs: null,
@@ -148,7 +160,7 @@ export function validateSession(token: string | undefined | null): SessionUser |
   if (!token) return null;
   const db = getDb();
   const row = db.prepare(`
-    SELECT s.user_id, s.expires_at_ms, s.auth_source, s.reauthenticated_at_ms, u.email, u.has_local_password
+    SELECT s.user_id, s.expires_at_ms, s.auth_source, s.reauthenticated_at_ms, u.email, u.has_local_password, u.role
     FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
   `).get(sha256(token)) as {
@@ -158,6 +170,7 @@ export function validateSession(token: string | undefined | null): SessionUser |
     reauthenticated_at_ms: number | null;
     email: string;
     has_local_password: number;
+    role: 'admin' | 'user';
   } | undefined;
   if (!row) return null;
   if (row.expires_at_ms < Date.now()) {
@@ -170,6 +183,7 @@ export function validateSession(token: string | undefined | null): SessionUser |
   return {
     userId: row.user_id,
     email: row.email,
+    role: row.role === 'admin' ? 'admin' : 'user',
     authSource,
     hasLocalPassword: row.has_local_password !== 0,
     reauthenticatedAtMs: row.reauthenticated_at_ms ?? null,
@@ -266,6 +280,7 @@ export function resetUserPassword(newPassword: string): SessionUser | null {
   return {
     userId: row.id,
     email: row.email,
+    role: 'admin',
     authSource: 'password',
     hasLocalPassword: true,
     reauthenticatedAtMs: null,
