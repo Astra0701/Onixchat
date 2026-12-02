@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
   userCount,
+  userExists,
   createUser,
   verifyCredentials,
   createSession,
@@ -29,7 +30,6 @@ import {
   isPasswordLoginDisabled,
   startOidcAuthorization,
 } from '../services/oidc.js';
-import { setupCodeMatches, clearSetupCode } from '../lib/setup-code.js';
 import { isLoopbackRequest } from '../lib/loopback.js';
 import { generateResetCode, resetCodeMatches, clearResetCode } from '../lib/reset-code.js';
 
@@ -219,6 +219,7 @@ authRouter.get('/status', (req: Request, res: Response) => {
     needsSetup: userCount() === 0,
     authenticated: !!session,
     email: session?.email ?? null,
+    role: session?.role ?? null,
     desktop: desktopSignInAllowed(req),
     ...(session ? {
       authSource: session.authSource,
@@ -374,6 +375,26 @@ authRouter.post('/setup', (req: Request, res: Response) => {
   res.status(201).json({ token, email: user.email });
 });
 
+// Account creation is explicit: the client only calls this after the user confirms.
+authRouter.post('/register', (req: Request, res: Response) => {
+  const parsed = signupSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', ') } });
+    return;
+  }
+  try {
+    const user = createUser(parsed.data.email, parsed.data.password);
+    const token = createSession(user.userId);
+    res.status(201).json({ token, email: user.email, role: user.role });
+  } catch (err: any) {
+    if (err?.code === 'email_taken') {
+      res.status(409).json({ error: { message: 'An account with that email already exists.', type: 'email_taken' } });
+      return;
+    }
+    throw err;
+  }
+});
+
 authRouter.post('/login', (req: Request, res: Response) => {
   if (isPasswordLoginDisabled()) {
     res.status(403).json({
@@ -403,8 +424,11 @@ authRouter.post('/login', (req: Request, res: Response) => {
   const user = verifyCredentials(email, password);
   if (!user) {
     recordFailure(email);
-    // Same message whether the email exists or not — don't leak which.
-    res.status(401).json({ error: { message: 'Invalid email or password', type: 'authentication_error' } });
+    if (!userExists(email)) {
+      res.status(404).json({ error: { message: 'Account not found. Would you like to create an account?', type: 'account_not_found' } });
+      return;
+    }
+    res.status(401).json({ error: { message: 'Incorrect password.', type: 'invalid_password' } });
     return;
   }
 
@@ -429,6 +453,7 @@ authRouter.get('/me', (req: Request, res: Response) => {
   }
   res.json({
     email: session.email,
+    role: session.role,
     authSource: session.authSource,
     hasLocalPassword: session.hasLocalPassword,
     reauthenticatedUntilMs: sessionReauthenticatedUntilMs(session),
