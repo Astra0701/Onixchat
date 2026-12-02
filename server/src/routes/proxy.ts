@@ -13,7 +13,8 @@ import { runDecision, DecisionError, decisionRetryAfterSec, listDecisionModels, 
 import { retryAfterSeconds } from '../lib/retry-hint.js';
 import { runImageGeneration, runVideoGeneration, runSpeech, runTranscription, MediaError, MAX_TRANSCRIPTION_BYTES } from '../services/media.js';
 import multer from 'multer';
-import { getDb } from '../db/index.js';
+import { getDb, getUnifiedApiKey } from '../db/index.js';
+import { validateSession } from '../services/auth.js';
 import { retiredUpstreamSwitchedOffSql } from '../services/model-state.js';
 import { getActiveProfileId } from '../services/profile-models.js';
 import { resolveAuth, prependSystemPrompt, invalidApiKeyMessage, type ResolvedAuth } from '../lib/system-prompt.js';
@@ -76,7 +77,10 @@ export { timingSafeStringEqual } from '../lib/system-prompt.js';
 // call sites can simply bail on null.
 function requireInferenceAuth(req: Request, res: Response): ResolvedAuth | null {
   const token = extractApiToken(req);
-  const auth = resolveAuth(token);
+  // Dashboard sessions are accepted for the built-in Playground only; the
+  // upstream unified key stays server-side and is never returned to regular users.
+  const dashboardSession = validateSession(token);
+  const auth = dashboardSession ? resolveAuth(getUnifiedApiKey()) : resolveAuth(token);
   if (!auth) {
     res.status(401).json({ error: { message: invalidApiKeyMessage(token), type: 'authentication_error' } });
     return null;
