@@ -35,7 +35,7 @@ import { ollamaRouter } from './routes/ollama.js';
 import { urlTokenRouter } from './routes/url-tokens.js';
 import { updateRouter } from './routes/update.js';
 import { moderationRouter } from './routes/moderation.js';
-import { requireAuth } from './middleware/requireAuth.js';
+import { requireAuth, requireAdmin } from './middleware/requireAuth.js';
 import { createHostGuard } from './middleware/allowed-hosts.js';
 import { createProxyRateLimiter, createAdminRateLimiter } from './middleware/rateLimit.js';
 
@@ -306,37 +306,37 @@ export function createApp(config?: Config) {
     next();
   });
 
-  app.use('/api/keys', requireAuth, keysRouter);
+  app.use('/api/keys', requireAuth, requireAdmin, keysRouter);
   // Per-client key management (#411). Dashboard-session gated like the rest of
   // /api — the profile keys it mints authenticate only the /v1 inference
   // surface and are never valid here.
-  app.use('/api/client-profiles', requireAuth, clientProfilesRouter);
+  app.use('/api/client-profiles', requireAuth, requireAdmin, clientProfilesRouter);
   // Saved Playground transcripts (the chat sidebar). Dashboard-session gated
   // like every other admin route; the unified /v1 key does not open it.
   app.use('/api/conversations', requireAuth, conversationsRouter);
   // Server logs for the dashboard viewer. Dashboard-session gated like the rest
   // of /api — these lines name providers, models and key ids, so the unified
   // /v1 key must not open them.
-  app.use('/api/logs', requireAuth, logsRouter);
+  app.use('/api/logs', requireAuth, requireAdmin, logsRouter);
   app.use('/api/models', requireAuth, modelsRouter);
-  app.use('/api/profiles', requireAuth, profilesRouter);
-  app.use('/api/fallback', requireAuth, fallbackRouter);
-  app.use('/api/embeddings', requireAuth, embeddingsRouter);
-  app.use('/api/media', requireAuth, mediaRouter);
-  app.use('/api/search', requireAuth, searchRouter);
-  app.use('/api/decisions', requireAuth, decisionsRouter);
-  app.use('/api/analytics', requireAuth, analyticsRouter);
-  app.use('/api/health', requireAuth, healthRouter);
-  app.use('/api/free-tier', requireAuth, freeTierRouter);
-  app.use('/api/settings', requireAuth, settingsRouter);
-  app.use('/api/premium', requireAuth, premiumRouter);
+  app.use('/api/profiles', requireAuth, requireAdmin, profilesRouter);
+  app.use('/api/fallback', requireAuth, requireAdmin, fallbackRouter);
+  app.use('/api/embeddings', requireAuth, requireAdmin, embeddingsRouter);
+  app.use('/api/media', requireAuth, requireAdmin, mediaRouter);
+  app.use('/api/search', requireAuth, requireAdmin, searchRouter);
+  app.use('/api/decisions', requireAuth, requireAdmin, decisionsRouter);
+  app.use('/api/analytics', requireAuth, requireAdmin, analyticsRouter);
+  app.use('/api/health', requireAuth, requireAdmin, healthRouter);
+  app.use('/api/free-tier', requireAuth, requireAdmin, freeTierRouter);
+  app.use('/api/settings', requireAuth, requireAdmin, settingsRouter);
+  app.use('/api/premium', requireAuth, requireAdmin, premiumRouter);
   // Database dumps and restores. Dashboard-session gated: the dump files carry
   // encrypted provider keys and every routing setting, so the unified /v1 key
   // must not open this surface.
-  app.use('/api/backups', requireAuth, backupsRouter);
-  app.use('/api/cache', requireAuth, cacheRouter);
-  app.use('/api/compression', requireAuth, compressionRouter);
-  app.use('/api/update', requireAuth, updateRouter);
+  app.use('/api/backups', requireAuth, requireAdmin, backupsRouter);
+  app.use('/api/cache', requireAuth, requireAdmin, cacheRouter);
+  app.use('/api/compression', requireAuth, requireAdmin, compressionRouter);
+  app.use('/api/update', requireAuth, requireAdmin, updateRouter);
 
   // Health check — no auth required.
   app.get('/api/ping', (_req, res) => {
