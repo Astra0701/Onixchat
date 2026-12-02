@@ -318,7 +318,7 @@ export function createApp(config?: Config) {
   // of /api — these lines name providers, models and key ids, so the unified
   // /v1 key must not open them.
   app.use('/api/logs', requireAuth, requireAdmin, logsRouter);
-  app.use('/api/models', requireAuth, modelsRouter);
+  app.use('/api/models', requireAuth, (req, res, next) => req.method === 'GET' || req.method === 'HEAD' ? next() : requireAdmin(req, res, next), modelsRouter);
   app.use('/api/profiles', requireAuth, requireAdmin, profilesRouter);
   app.use('/api/fallback', requireAuth, requireAdmin, fallbackRouter);
   app.use('/api/embeddings', requireAuth, requireAdmin, embeddingsRouter);
