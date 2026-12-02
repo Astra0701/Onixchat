@@ -54,7 +54,7 @@ describe('login accepts the identifier the desktop app actually seeds', () => {
     const res = await postLogin({ email: 'desktop@localhost', password: 'not-the-password' });
     expect(res.status).toBe(401);
     // Not a 400 about the address shape — the address was fine, the password was not.
-    expect(res.body.error.message).toBe('Invalid email or password');
+    expect(res.body.error.message).toBe('Incorrect password.');
   });
 
   it('signs in an account created under an older, shorter password policy', async () => {
