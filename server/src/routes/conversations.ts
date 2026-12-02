@@ -128,10 +128,14 @@ function parseMessages(json: string): unknown[] {
   }
 }
 
-function getConversation(id: number): ConversationRow | undefined {
-  return getDb()
-    .prepare('SELECT * FROM playground_conversations WHERE id = ?')
-    .get(id) as ConversationRow | undefined;
+function currentUserId(req: Request): number {
+  const user = (req as Request & { user?: { userId: number } }).user;
+  if (!user) throw new Error('Authenticated user context is missing');
+  return user.userId;
+}
+
+function getConversation(id: number, userId: number): ConversationRow | undefined {
+  return getDb().prepare('SELECT * FROM playground_conversations WHERE id = ? AND user_id = ?').get(id, userId) as ConversationRow | undefined;
 }
 
 function parseId(req: Request, res: Response): number | null {
@@ -172,7 +176,7 @@ function serialiseMessages(messages: unknown[], res: Response): string | null {
 // small no matter how long the conversations are. json_array_length reads the
 // count straight out of the stored blob (SQLite's JSON1, present in both the
 // better-sqlite3 and node:sqlite drivers) instead of parsing every transcript.
-conversationsRouter.get('/', (_req: Request, res: Response) => {
+conversationsRouter.get('/', (req: Request, res: Response) => {
   const rows = getDb().prepare(`
     SELECT id,
            title,
@@ -181,8 +185,9 @@ conversationsRouter.get('/', (_req: Request, res: Response) => {
            created_at_ms,
            updated_at_ms
       FROM playground_conversations
+     WHERE user_id = ?
      ORDER BY updated_at_ms DESC, id DESC
-  `).all() as SummaryRow[];
+  `).all(currentUserId(req)) as SummaryRow[];
   res.json(rows.map(row => ({
     id: row.id,
     title: row.title,
@@ -196,7 +201,7 @@ conversationsRouter.get('/', (_req: Request, res: Response) => {
 conversationsRouter.get('/:id', (req: Request, res: Response) => {
   const id = parseId(req, res);
   if (id === null) return;
-  const row = getConversation(id);
+  const row = getConversation(id, currentUserId(req));
   if (!row) return notFound(res);
   res.json(toJson(row));
 });
@@ -213,8 +218,8 @@ conversationsRouter.post('/', (req: Request, res: Response) => {
   const now = Date.now();
   const info = getDb().prepare(`
     INSERT INTO playground_conversations
-      (title, messages_json, model, system_prompt, created_at_ms, updated_at_ms)
-    VALUES (?, ?, ?, ?, ?, ?)
+      (title, messages_json, model, system_prompt, created_at_ms, updated_at_ms, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(
     parsed.data.title ?? '',
     messagesJson,
@@ -222,8 +227,9 @@ conversationsRouter.post('/', (req: Request, res: Response) => {
     parsed.data.systemPrompt ?? null,
     now,
     now,
+    currentUserId(req),
   );
-  res.status(201).json(toJson(getConversation(Number(info.lastInsertRowid))!));
+  res.status(201).json(toJson(getConversation(Number(info.lastInsertRowid), currentUserId(req))!));
 });
 
 conversationsRouter.put('/:id', (req: Request, res: Response) => {
@@ -249,7 +255,7 @@ conversationsRouter.put('/:id', (req: Request, res: Response) => {
   getDb().prepare(`
     UPDATE playground_conversations
        SET title = ?, messages_json = ?, model = ?, system_prompt = ?, updated_at_ms = ?
-     WHERE id = ?
+     WHERE id = ? AND user_id = ?
   `).run(
     title ?? row.title,
     messagesJson,
@@ -257,14 +263,15 @@ conversationsRouter.put('/:id', (req: Request, res: Response) => {
     systemPrompt === undefined ? row.system_prompt : systemPrompt,
     Date.now(),
     id,
+    currentUserId(req),
   );
-  res.json(toJson(getConversation(id)!));
+  res.json(toJson(getConversation(id, currentUserId(req))!));
 });
 
 conversationsRouter.delete('/:id', (req: Request, res: Response) => {
   const id = parseId(req, res);
   if (id === null) return;
-  const info = getDb().prepare('DELETE FROM playground_conversations WHERE id = ?').run(id);
+  const info = getDb().prepare('DELETE FROM playground_conversations WHERE id = ? AND user_id = ?').run(id, currentUserId(req));
   if (info.changes === 0) return notFound(res);
   res.json({ success: true });
 });
