@@ -343,6 +343,10 @@ authRouter.post('/desktop-session', (req: Request, res: Response) => {
 // First-run account creation. Only allowed while there are zero users, so it
 // can't be used to add accounts once the dashboard is claimed.
 authRouter.post('/setup', (req: Request, res: Response) => {
+  if (userCount() > 0) {
+    res.status(409).json({ error: { message: 'Setup already completed. Use registration instead.', type: 'setup_complete' } });
+    return;
+  }
   const parsed = signupSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', ') } });
