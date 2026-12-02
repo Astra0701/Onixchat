@@ -525,6 +525,12 @@ authRouter.post('/change-password', (req: Request, res: Response) => {
 const RESET_CODE_MIN_INTERVAL_MS = 10_000;
 let lastResetCodeAt = 0;
 authRouter.post('/forgot-password', (_req: Request, res: Response) => {
+  // This legacy recovery code targets the single original account only.
+  // Disable it on multi-user installs so a regular user cannot reset the admin.
+  if (userCount() > 1) {
+    res.status(403).json({ error: { message: 'Password recovery is disabled for multi-user accounts. Contact the administrator.', type: 'recovery_unavailable' } });
+    return;
+  }
   // Always respond 200 regardless of account existence to avoid user enumeration.
   if (userCount() === 0) {
     res.json({ success: true });
@@ -548,6 +554,10 @@ const resetPasswordSchema = z.object({
 });
 
 authRouter.post('/reset-password', (req: Request, res: Response) => {
+  if (userCount() > 1) {
+    res.status(403).json({ error: { message: 'Password recovery is disabled for multi-user accounts. Contact the administrator.', type: 'recovery_unavailable' } });
+    return;
+  }
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', ') } });
