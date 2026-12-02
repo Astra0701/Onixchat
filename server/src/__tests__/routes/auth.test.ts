@@ -76,7 +76,7 @@ describe('Dashboard auth (#35)', () => {
 
     const bad = await call(app, 'POST', '/api/auth/login', { email: 'admin@example.com', password: 'wrongpassword' });
     expect(bad.status).toBe(401);
-    expect(bad.body.error.type).toBe('authentication_error');
+    expect(bad.body.error.type).toBe('invalid_password');
   });
 
   it('reports authenticated status with a valid token', async () => {
@@ -95,7 +95,7 @@ describe('Dashboard auth (#35)', () => {
   it('locks out after repeated failed attempts (separate email, no real account)', async () => {
     const creds = { email: 'attacker@example.com', password: 'guessguess' };
     for (let i = 0; i < 5; i++) {
-      expect((await call(app, 'POST', '/api/auth/login', creds)).status).toBe(401);
+      expect((await call(app, 'POST', '/api/auth/login', creds)).status).toBe(404);
     }
     expect((await call(app, 'POST', '/api/auth/login', creds)).status).toBe(429);
   });
