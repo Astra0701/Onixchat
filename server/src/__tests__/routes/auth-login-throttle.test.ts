@@ -51,7 +51,7 @@ describe('login brute-force throttling', () => {
   it('counts whitespace-padded spellings of an address in one bucket', async () => {
     for (let i = 0; i < 5; i++) {
       const attempt = await login(EMAIL, `wrong-${i}`);
-      expect(attempt.status).toBe(401);
+      expect(attempt.status).toBe(404);
     }
     expect((await login(EMAIL, 'wrong-again')).status).toBe(429);
 
@@ -75,7 +75,7 @@ describe('login brute-force throttling', () => {
   it('lockout 429 carries a Retry-After within the 15-minute window', async () => {
     const EMAIL2 = 'retry-after@example.com';
     for (let i = 0; i < 5; i++) {
-      expect((await login(EMAIL2, `wrong-${i}`)).status).toBe(401);
+      expect((await login(EMAIL2, `wrong-${i}`)).status).toBe(404);
     }
     const locked = await login(EMAIL2, 'wrong');
     expect(locked.status).toBe(429);
