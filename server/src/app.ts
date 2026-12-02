@@ -323,7 +323,7 @@ export function createApp(config?: Config) {
   app.use('/api/fallback', requireAuth, (req, res, next) => req.method === 'GET' && req.path === '/' ? next() : requireAdmin(req, res, next), fallbackRouter);
   app.use('/api/embeddings', requireAuth, requireAdmin, embeddingsRouter);
   app.use('/api/media', requireAuth, (req, res, next) => req.method === 'GET' && req.path === '/' ? next() : requireAdmin(req, res, next), mediaRouter);
-  app.use('/api/search', requireAuth, requireAdmin, searchRouter);
+  app.use('/api/search', requireAuth, (req, res, next) => req.method === 'GET' ? next() : requireAdmin(req, res, next), searchRouter);
   app.use('/api/decisions', requireAuth, requireAdmin, decisionsRouter);
   app.use('/api/analytics', requireAuth, requireAdmin, analyticsRouter);
   app.use('/api/health', requireAuth, requireAdmin, healthRouter);
